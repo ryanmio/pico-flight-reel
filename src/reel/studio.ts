@@ -220,7 +220,7 @@ export function startStudio(
         button.classList.remove("done");
       }, 2400);
       if (ok) {
-        act("Reel link copied");
+        act("Reel link copied", { cs: a.get("cs") });
         copied = true;
         star.prompt();
       }
@@ -455,7 +455,7 @@ export function startStudio(
     setAddress();
     document.title = `${flightCard(address()!)?.id ?? q.callsign} · Pico Flight Reel`;
     act("Reel made", {
-      days: Math.round(span / (24 * HOUR)), reports: t.length,
+      days: Math.round(span / (24 * HOUR)), cs: q.callsign,
       by: root.classList.contains("watching") ? "link" : "form",
     });
   }
