@@ -84,6 +84,38 @@ export function startStudio(
   const pitch = { title: document.title, headline: headline.innerHTML, lede: lede.innerHTML };
 
   startAnalytics(() => "reel");
+  // ---- a flight is counted once, as made or as watched ----
+  /** Nothing is sent from a page no one has touched (pico/analytics.ts),
+   * and a film come to by a link is ready before anyone has: its event
+   * is held for the first touch, not dropped. These listeners are added
+   * after the ones that mark the page human, so they run after them. */
+  let touched = false;
+  let held: (() => void) | null = null;
+  const TOUCHES = ["pointerdown", "keydown", "wheel"];
+  const onTouch = (ev: Event) => {
+    if (!ev.isTrusted) return;
+    touched = true;
+    for (const type of TOUCHES) window.removeEventListener(type, onTouch, true);
+    held?.();
+    held = null;
+  };
+  for (const type of TOUCHES) {
+    window.addEventListener(type, onTouch, { capture: true, passive: true });
+  }
+  /** The flights already counted on this page. A film made again at a
+   * new length, in other units or under a new name is the same flight,
+   * and one watched from a link is not then also made. */
+  const counted = new Set<string>();
+  const count = (q: FlightQuery, days: number) => {
+    if (counted.has(flightKey(q))) return;
+    counted.add(flightKey(q));
+    // "Reel made" is someone making one, from the form; a film opened by
+    // a link is "Reel watched". Which it is, is settled now, not at the
+    // touch that sends it.
+    const name = root.classList.contains("watching") ? "Reel watched" : "Reel made";
+    const send = () => act(name, { cs: q.callsign, days });
+    if (touched) send(); else held = send;
+  };
   const star = startStar();
 
   // ---- what is showing ----
@@ -454,10 +486,7 @@ export function startStudio(
     refresh();
     setAddress();
     document.title = `${flightCard(address()!)?.id ?? q.callsign} · Pico Flight Reel`;
-    act("Reel made", {
-      days: Math.round(span / (24 * HOUR)), cs: q.callsign,
-      by: root.classList.contains("watching") ? "link" : "form",
-    });
+    count(q, Math.round(span / (24 * HOUR)));
   }
 
   /** The flight the form names, or null with the first field to put
