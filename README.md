@@ -62,7 +62,7 @@ A reel from the terminal, made by the page itself in a headless Chrome
 (needs the system Chrome):
 
 ```sh
-npm run render -- KR4OGH 178 2026-11-11 PT02 --seconds 20 --units mi
+npm run render -- KR4OGH 178 2026-11-11 PT02 --seconds 30 --units mi
 ```
 
 It lands in `renders/`, which git ignores.

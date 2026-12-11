@@ -19,16 +19,19 @@ export interface ExportOptions {
   signal?: AbortSignal;
 }
 
-const BITRATE = 12_000_000;
+/** Bits a second. A film over a minute gets fewer: the file is put together
+ * in memory, and two minutes at the full rate is more than a phone may
+ * have to spare. */
+const bitrateFor = (seconds: number) => (seconds > 60 ? 8_000_000 : 12_000_000);
 /** H.264 at the levels that hold 1080 by 1920 at 30 frames a second, the
  * most capable profile first: High, Main, Baseline. */
 const CODECS = ["avc1.640028", "avc1.4d0028", "avc1.42e028", "avc1.640033", "avc1.42e033"];
 
-async function encoderConfig(width: number, height: number, fps: number): Promise<VideoEncoderConfig | null> {
+async function encoderConfig(width: number, height: number, fps: number, bitrate: number): Promise<VideoEncoderConfig | null> {
   if (typeof VideoEncoder === "undefined") return null;
   for (const codec of CODECS) {
     const config: VideoEncoderConfig = {
-      codec, width, height, framerate: fps, bitrate: BITRATE, avc: { format: "avc" },
+      codec, width, height, framerate: fps, bitrate, avc: { format: "avc" },
     };
     try {
       if ((await VideoEncoder.isConfigSupported(config)).supported) return config;
@@ -42,14 +45,14 @@ async function encoderConfig(width: number, height: number, fps: number): Promis
 /** Whether this browser can make the file at all, so a page can say so
  * before offering to. */
 export async function canExport(): Promise<boolean> {
-  return (await encoderConfig(1080, 1920, 30)) !== null;
+  return (await encoderConfig(1080, 1920, 30, bitrateFor(0))) !== null;
 }
 
 /** The whole film as an MP4. The reel is left stopped on its last frame. */
 export async function exportMp4(reel: Reel, opts: ExportOptions = {}): Promise<Blob> {
   const fps = opts.fps ?? 30;
   const { width, height } = reel;
-  const config = await encoderConfig(width, height, fps);
+  const config = await encoderConfig(width, height, fps, bitrateFor(reel.seconds));
   if (!config) throw new Error("this browser cannot encode video; try Chrome, Edge or Safari");
   reel.stop();
   // With the towns lit, if they are going to be: a film that gained its

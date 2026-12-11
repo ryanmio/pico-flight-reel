@@ -26,7 +26,7 @@ const option = (name) => {
 const plain = args.filter((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"));
 const [callsign, channel, from, name] = plain;
 if (!callsign || !channel || !from) {
-  console.error("usage: npm run render -- <callsign> <channel> <launch day> [name] [--seconds 15|20|30|60] [--units mi|km]");
+  console.error("usage: npm run render -- <callsign> <channel> <launch day> [name] [--seconds 15|30|60|120] [--units mi|km]");
   process.exit(1);
 }
 const query = new URLSearchParams({ cs: callsign, ch: channel, from });

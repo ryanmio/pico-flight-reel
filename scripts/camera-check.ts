@@ -24,7 +24,7 @@ const path = buildPath(flight.track, flight.ghosts, flight.spoofed);
 
 const HZ = 60;
 let failed = false;
-for (const seconds of [15, 20, 30, 60]) {
+for (const seconds of [15, 20, 30, 60, 120]) {
   // The chase: the film less its closing pull-back (scene.ts, REVEAL_S).
   const frames = Math.round((seconds - 3.4) * HZ) + 1;
   const balloon: number[] = [];

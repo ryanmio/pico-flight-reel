@@ -451,6 +451,7 @@ button, a.primary { font: inherit; cursor: pointer; }
   .field.narrow { flex-basis: 5.6rem; }
   .field.units { flex-basis: 6rem; }
   .row.options { gap: 0.6rem; }
-  .seg button { padding: 0.45rem 0.25rem; }
+  /* As wide as its words ask: "120s" is longer than the rest. */
+  .seg button { flex: 1 1 auto; padding: 0.45rem 0.15rem; }
   .toast { top: auto; bottom: 1rem; }
 }

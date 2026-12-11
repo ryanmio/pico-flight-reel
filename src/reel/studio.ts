@@ -183,7 +183,7 @@ export function startStudio(
   /** Which request the stage belongs to: a slower one that finishes after
    * a newer one was made is thrown away. */
   let turn = 0;
-  let seconds = 20;
+  let seconds = 30;
   let units: Units = /^en-(US|LR|MM)$/.test(navigator.language) ? "imperial" : "metric";
   let file: File | null = null;
   let fetching: AbortController | null = null;
@@ -454,7 +454,7 @@ export function startStudio(
           + "Check the channel and launch date.");
     }
     // A short flight makes a short film, unless a length was asked for.
-    if (!lengthChosen) setSeconds(span < 36 * HOUR ? 15 : 20);
+    if (!lengthChosen) setSeconds(span < 36 * HOUR ? 15 : 30);
     const flight: Flight = {
       meta: metaFor({ ...q, band: data.band }, data, flightName), data, mine: true,
       until: data.until, short: data.short !== null,
@@ -661,9 +661,10 @@ export function startStudio(
 
   // ---- an address that names a flight opens on it ----
   // It can ask for a length and units too, which is how scripts/render.mjs
-  // sets them.
+  // sets them. Twenty seconds was once on offer, and links to films of it
+  // are still about.
   const asked = new URLSearchParams(location.search);
-  if ([15, 20, 30, 60].includes(Number(asked.get("s")))) {
+  if ([15, 20, 30, 60, 120].includes(Number(asked.get("s")))) {
     lengthChosen = true;
     setSeconds(Number(asked.get("s")));
   }
