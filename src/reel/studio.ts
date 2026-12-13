@@ -20,7 +20,7 @@ import { parseUtc } from "../pico/format";
 import type { Believed } from "../pico/spoof";
 import type { FlightMeta } from "../pico/types";
 import type { Units } from "../pico/units";
-import { BAND_ORDER, bandLabel, parseBand, type Band } from "./bands";
+import { BANDS, bandLabel, bandList, parseBand, type Band } from "./bands";
 import { flightCard } from "./card";
 import { endingOf, lastHeardMs, QUIET_MS } from "./ending";
 import { canExport, exportMp4 } from "./export";
@@ -61,6 +61,14 @@ export function startStudio(
   const channel = $<HTMLInputElement>("f-channel");
   const from = $<HTMLInputElement>("f-from");
   const name = $<HTMLInputElement>("f-name");
+  const more = $<HTMLDetailsElement>("f-more");
+  const bandPick = $<HTMLSelectElement>("f-band");
+  // Shortest wavelength last, as a band plan lists them.
+  for (const b of (Object.keys(BANDS) as Band[]).sort((x, y) => parseInt(y) - parseInt(x))) {
+    bandPick.add(new Option(bandLabel(b), b));
+  }
+  /** Whether the band showing came from a pasted link, not a hand. */
+  let bandFromLink = false;
   const go = $<HTMLButtonElement>("f-go");
   const panel = $("panel");
   const makeNote = $("make-note");
@@ -296,6 +304,8 @@ export function startStudio(
     // Theirs to fill in: the flight they were sent is not their own.
     form.reset();
     form.dataset.to = "";
+    bandFromLink = false;
+    more.open = false;
     link.classList.remove("took");
     refresh();
     form.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -442,7 +452,7 @@ export function startStudio(
     const t = data.track;
     if (t.length < 2) {
       return fail(`No telemetry found for ${q.callsign} on channel ${q.channel} since ${q.from}, `
-        + `on ${BAND_ORDER.map(bandLabel).join(" or ")}. Check the channel and launch date.`);
+        + `on ${bandList()}. Check the channel and launch date.`);
     }
     const span = parseUtc(t.at(-1)!.utc).getTime() - parseUtc(t[0]!.utc).getTime();
     if (span < 2 * HOUR) {
@@ -499,7 +509,7 @@ export function startStudio(
     if (channel.value.trim() === "" || !Number.isInteger(ch) || ch < 0 || ch > 599) return bad(channel);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(from.value)) return bad(from);
     return {
-      callsign: cs, channel: ch, band: parseBand(form.dataset.band),
+      callsign: cs, channel: ch, band: parseBand(bandPick.value),
       from: from.value, to: form.dataset.to || undefined,
     };
   };
@@ -540,7 +550,10 @@ export function startStudio(
     if (found.channel !== undefined) channel.value = String(found.channel);
     if (found.from) from.value = found.from;
     form.dataset.to = found.to ?? "";
-    form.dataset.band = found.band ?? "";
+    bandPick.value = found.band ?? "";
+    bandFromLink = !!found.band;
+    // A band the link chose is shown, not left behind a closed door.
+    if (found.band) more.open = true;
     return true;
   };
   link.addEventListener("input", () => {
@@ -549,10 +562,14 @@ export function startStudio(
   // A hand-edited date is no longer the link's: nor is its end.
   from.addEventListener("input", () => { form.dataset.to = ""; });
   // Nor is a link's band a hand-typed flight's: that one is looked for
-  // from 20 m, like any other.
+  // from 20 m, like any other. A band picked by hand stays picked.
   for (const field of [callsign, channel]) {
-    field.addEventListener("input", () => { form.dataset.band = ""; });
+    field.addEventListener("input", () => {
+      if (bandFromLink) bandPick.value = "";
+      bandFromLink = false;
+    });
   }
+  bandPick.addEventListener("change", () => { bandFromLink = false; });
 
   // ---- the film's length and units ----
   const pick = (group: string, value: string) => {

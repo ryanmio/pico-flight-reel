@@ -9,9 +9,10 @@ a 1080 × 1920 MP4. Nothing is uploaded and there is no server: the flight
 is read and the video is encoded on the visitor's own device.
 
 For trackers that send standard U4B telemetry (Traquito and the like) on
-20 m or 10 m. There is no band to choose: a flight is looked for on 20 m,
-and on 10 m if it is not there. A pasted tracker link that names its band
-is taken at its word.
+30, 20, 17, 15, 12 or 10 m. No band need be chosen: a flight is looked for on
+20 m, and on the others if it is not there. One that flies the same
+callsign and channel on two bands can be told apart under "More options",
+and a pasted tracker link that names its band is taken at its word.
 
 It grew out of the [KR4OGH pico balloon dashboard](https://github.com/ryanmio/kr4ogh-pico),
 whose decoder it uses.

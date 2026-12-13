@@ -112,6 +112,36 @@ input {
   height: 2.95rem;
   color-scheme: dark;
 }
+select {
+  width: 100%;
+  height: 2.95rem;
+  padding: 0 2.2rem 0 0.8rem;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: rgba(3, 6, 13, 0.6)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238a97bd' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right 0.85rem center;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  color-scheme: dark;
+  -webkit-appearance: none;
+  appearance: none;
+}
+select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+/* What few flights need, folded away under the fields. */
+.more summary {
+  width: fit-content;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--faint);
+}
+.more summary::-webkit-details-marker { display: none; }
+.more summary::before { content: "+ "; font-family: var(--mono); }
+.more[open] summary::before { content: "\2212  "; }
+.more summary:hover, .more summary:focus-visible { color: var(--ink); }
+.more[open] summary { margin-bottom: 0.7rem; }
 /* A date field's own minimum width would push past its column. */
 input[type="date"] { min-width: 0; }
 /* iOS draws a date field centred and at its own width; make it a field

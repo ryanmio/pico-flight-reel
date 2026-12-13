@@ -21,7 +21,7 @@ import {
 import { decodeWindow, fetchWindow, type DecodedWindow } from "../pico/wspr/track";
 import type { TrackPoint } from "../pico/types";
 
-export type Band = "20m" | "10m";
+export type Band = "30m" | "20m" | "17m" | "15m" | "12m" | "10m";
 
 interface BandPlan {
   /** wspr.live's code for the band: the megahertz of its frequency. */
@@ -34,12 +34,24 @@ interface BandPlan {
 }
 
 export const BANDS: Record<Band, BandPlan> = {
+  "30m": { code: 10, dialHz: 10_138_700, rotation: 2 },
   "20m": { code: 14, dialHz: 14_095_600, rotation: 0 },
+  "17m": { code: 18, dialHz: 18_104_600, rotation: 3 },
+  "15m": { code: 21, dialHz: 21_094_600, rotation: 1 },
+  "12m": { code: 24, dialHz: 24_924_600, rotation: 4 },
   "10m": { code: 28, dialHz: 28_124_600, rotation: 2 },
 };
 
-/** Every band, the one a flight is taken to be on first. */
-export const BAND_ORDER: Band[] = ["20m", "10m"];
+/** Every band, the one a flight is taken to be on first, and the rest in
+ * the order they are looked on after it: busiest first, by a week of
+ * telemetry on wspr.live in December 2026. */
+export const BAND_ORDER: Band[] = ["20m", "30m", "17m", "15m", "10m", "12m"];
+
+/** "20, 30, 17, 15, 10 or 12 m": every band, as one phrase. */
+export function bandList(): string {
+  const n = BAND_ORDER.map((b) => b.replace("m", ""));
+  return `${n.slice(0, -1).join(", ")} or ${n.at(-1)} m`;
+}
 
 /** "10m" from "10m", "10 M" or "10"; undefined for a band not read here. */
 export function parseBand(text: string | null | undefined): Band | undefined {
