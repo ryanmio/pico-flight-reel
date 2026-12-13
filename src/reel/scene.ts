@@ -118,6 +118,9 @@ export interface Reel {
 }
 
 const RAD = Math.PI / 180;
+/** What MapLibre says as each tile settles: arrived, failed, or given up
+ * on as the view moved off it. */
+const SETTLING = ["data", "error", "dataabort"] as const;
 /** Vertical field of view. Wider than MapLibre's default: the horizon
  * curves more and the ground comes past faster. */
 const FOV_DEG = 40;
@@ -1152,12 +1155,43 @@ export async function createReel(opts: ReelOptions): Promise<Reel> {
       if (map.loaded() && map.areTilesLoaded()) return Promise.resolve();
       return new Promise<void>((resolve) => {
         const timer = setTimeout(done, 15000);
+        // MapLibre says it is idle only once it has drawn at the browser's
+        // next frame, and a tab out of sight has none: a film saved from
+        // behind another tab would wait out the timer at every frame and
+        // take it without its tiles. Out of sight, each tile as it comes
+        // in is drawn here instead, and the frame is done when all are.
+        // In sight, MapLibre is left to it: that is the quicker way.
+        const beat = new MessageChannel();
+        let asked = false;
+        const ask = () => {
+          if (asked) return;
+          asked = true;
+          beat.port2.postMessage(0);
+        };
+        const look = () => { if (document.hidden) ask(); };
+        beat.port1.onmessage = () => {
+          asked = false;
+          map.redraw();
+          if (map.loaded() && map.areTilesLoaded()) done();
+        };
+        // And now and then regardless, in sight or out: a tile can settle
+        // in some way that says nothing, and a failed one can keep MapLibre
+        // from ever saying it is idle. (Out of sight, a timer runs once a
+        // second at most.)
+        const backstop = setInterval(ask, 250);
         function done() {
           clearTimeout(timer);
           map.off("idle", done);
+          clearInterval(backstop);
+          for (const type of SETTLING) map.off(type, look);
+          document.removeEventListener("visibilitychange", look);
+          beat.port1.close();
           resolve();
         }
         map.on("idle", done);
+        for (const type of SETTLING) map.on(type, look);
+        document.addEventListener("visibilitychange", look);
+        look();
       });
     },
     play(from = 0) {

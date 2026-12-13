@@ -89,7 +89,14 @@ export async function exportMp4(reel: Reel, opts: ExportOptions = {}): Promise<B
       frame.close();
       // Not faster than it can take them: frames waiting are frames held
       // in memory, at eight megabytes each.
-      while (encoder.encodeQueueSize > 3) await new Promise((r) => setTimeout(r, 4));
+      // Told by the encoder where it can, not by a timer: a tab out of
+      // sight runs its timers once a second at most.
+      while (encoder.encodeQueueSize > 3) {
+        await new Promise((r) => {
+          if ("ondequeue" in encoder) encoder.addEventListener("dequeue", r, { once: true });
+          else setTimeout(r, 4);
+        });
+      }
       opts.onProgress?.(i + 1, total);
     }
     await encoder.flush();

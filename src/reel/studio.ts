@@ -611,8 +611,16 @@ export function startStudio(
     saveNote.hidden = true;
     savingBar.style.setProperty("--p", "0");
     savingText.textContent = "Starting…";
-    // A phone that dims and sleeps mid-film stops the film.
-    const awake = await navigator.wakeLock?.request("screen").catch(() => null);
+    // A phone that dims and sleeps mid-film stops the film. The browser
+    // lets go of this when the tab goes out of sight, so it is asked for
+    // again on coming back.
+    let awake: WakeLockSentinel | null = null;
+    const stayAwake = async () => {
+      if (document.hidden || (awake && !awake.released)) return;
+      awake = await navigator.wakeLock?.request("screen").catch(() => null) ?? null;
+    };
+    await stayAwake();
+    document.addEventListener("visibilitychange", stayAwake);
     const started = performance.now();
     const pausedAt = made.time;
     made.setPixelRatio(EXPORT_RATIO);
@@ -636,7 +644,8 @@ export function startStudio(
         saveNote.hidden = false;
       }
     } finally {
-      void awake?.release();
+      document.removeEventListener("visibilitychange", stayAwake);
+      void (awake as WakeLockSentinel | null)?.release();
       exporting = null;
       saving.hidden = true;
       panel.classList.remove("busy");
