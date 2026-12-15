@@ -2,15 +2,9 @@
 
 [![Frames from four pico balloon flights: over the Ross Sea, Angola, the United States and Asia](docs/media/hero.jpg)](https://flight-reel.vercel.app/)
 
-A pico balloon is a party-size balloon carrying a solar-powered radio
-tracker that weighs a few grams. It floats at about 40,000 feet, can stay
-up for weeks or months, and often goes right round the world, heard along
-the way by volunteer radio receivers.
-
-Flight Reel turns one of those flights into a short vertical film, in your
+Flight Reel turns a pico balloon's flight into a short vertical film, in your
 browser: the path flown from just behind the balloon, launch to now, over
-NASA's imagery of the Earth by day and by night, saved as a 1080 × 1920
-MP4. Nothing is uploaded and there is no server.
+NASA's imagery of the Earth by day and by night.
 
 **[Make a reel of your flight →](https://flight-reel.vercel.app/)**
 
