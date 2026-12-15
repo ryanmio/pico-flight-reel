@@ -13,9 +13,7 @@ Traquito link. It reads the flight from [wspr.live](https://wspr.live/).
 For trackers that send standard U4B telemetry (Traquito and the like) on
 30, 20, 17, 15, 12 or 10 m.
 
-## Flights to watch
-
-The four above, as films. Each link reads the flight and plays it.
+## Example Flights
 
 | Flight | Launched | |
 |---|---|---|
