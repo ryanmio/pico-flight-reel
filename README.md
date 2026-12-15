@@ -1,6 +1,6 @@
 # Pico Flight Reel
 
-[![Four pico balloon flights played back side by side, each ending on the whole path around the globe](docs/media/hero.webp)](https://flight-reel.vercel.app/)
+[![Frames from four pico balloon flights: over the Ross Sea, Angola, the United States and Asia](docs/media/hero.jpg)](https://flight-reel.vercel.app/)
 
 A pico balloon is a party-size balloon carrying a solar-powered radio
 tracker that weighs a few grams. It floats at about 40,000 feet, can stay
