@@ -278,7 +278,12 @@ export async function createReel(opts: ReelOptions): Promise<Reel> {
   const peakKm = path.peakAltitudeM / 1000;
   const drawnPeakKm = Math.min(900, Math.max(peakKm * 1.5, 0.42 * reachKm));
   const tall = drawnPeakKm / peakKm;
-  const groundM = opts.track[0]!.altitude_m;
+  // Where the envelope was at its slackest: the first fix, if the flight
+  // was heard from the ground up. One first heard already at float has no
+  // launch in its track, and taking its first fix for the ground would
+  // have the envelope empty and fill with every few hundred metres it
+  // rides up and down; no one launches from above 3 km.
+  const groundM = Math.min(opts.track[0]!.altitude_m, 3000);
   const floatM = Math.max(meta.float_m ?? 0, path.peakAltitudeM);
 
   // ---- the page ----
