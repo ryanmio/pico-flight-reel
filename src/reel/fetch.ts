@@ -199,7 +199,11 @@ export async function fetchFlight(
 
     // The pass every track goes through on its way to a page: spoofed fixes
     // out, speeds resolved, and the ghosts a fix has since replaced dropped.
-    const b = believe(track, ghosts);
+    // A tracker with no GPS lock, as at first and last light, sends what it
+    // has: no height, no speed, and the square it was last sure of. That
+    // is word it is alive, which the slots above have counted, but not
+    // somewhere it was.
+    const b = believe(track.filter((p) => p.gps_valid), ghosts);
     return {
       ...b,
       ghosts: settledGhosts(pruneGhosts(track, b.ghosts), track, new Date(now)),
