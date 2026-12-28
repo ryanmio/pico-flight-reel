@@ -20,7 +20,7 @@
  * fully drawn, tiles and all, which is what lets export.ts take it a
  * frame at a time; `play` runs it against the clock for watching.
  */
-import { Map as MapGL, setMaxParallelImageRequests, setWorkerUrl } from "maplibre-gl";
+import { Map as MapGL, type RasterTileSource, setMaxParallelImageRequests, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { TILE_URL } from "../pico/basemap";
@@ -30,6 +30,7 @@ import type { FlightMeta, GhostPoint, TrackPoint } from "../pico/types";
 import * as u from "../pico/units";
 import type { Units } from "../pico/units";
 import { drawBalloon, fillAt, WIRE_END } from "./balloon";
+import { openAhead, type Ahead } from "./ahead";
 import { alongBearing, bearingOf, cameraBearings } from "./camera";
 import {
   add, buildPath, cross, dot, EARTH_KM, len, lonLat, norm, rotate, scale, slerp, sub,
@@ -110,6 +111,11 @@ export interface Reel {
   setPixelRatio(ratio: number): void;
   /** Draw the frame at `t` seconds and resolve when it is complete. */
   seek(t: number): Promise<void>;
+  /** From now until the function returned is called, `seek` also fetches
+   * the tiles of the frames to come, `step` seconds apart, so that each is
+   * drawn without waiting. For running through the film in order, faster
+   * or slower than it plays: `play` does without. */
+  fetchAhead(step: number): () => void;
   /** Run against the clock, from a second of film if given, round and
    * round with a pause on the closing card. */
   play(from?: number): void;
@@ -134,6 +140,10 @@ const COAST_S = 0.9;
 const AT_HORIZON = 0.285;
 const AT_BALLOON = 0.535;
 const AT_GROUND = 0.80;
+
+/** How much of the film to come `fetchAhead` has the tiles of, in seconds.
+ * Enough that a slow connection is kept busy while frames are drawn. */
+const AHEAD_S = 2;
 
 /** The map zoom Esri's imagery comes in over the Blue Marble at
  * (sources.ts). */
@@ -352,6 +362,7 @@ export async function createReel(opts: ReelOptions): Promise<Reel> {
       // in, and the reel is close in.
       projection: { type: "vertical-perspective" },
       sources: {
+        // `tilesAt` below works out each one's tiles as MapLibre will.
         // The same picture twice: once coarse, a few dozen tiles for the
         // whole planet that are all in hand within a second, and once
         // sharp over it. Played against the clock the camera can outrun
@@ -1141,6 +1152,36 @@ export async function createReel(opts: ReelOptions): Promise<Reel> {
     map.triggerRepaint();
   }
 
+  // ---- the tiles of frames to come ----
+  let ahead: Ahead | null = null;
+  let aheadStep = 0;
+  /** The first second of film whose tiles have not been asked for. */
+  let aheadFrom = -1;
+  const RASTERS = ["far", "marble", "closing", "basemap"] as const;
+  /** The tiles the view at a second of film is drawn from. Turns the map
+   * to it to ask, so the frame to be drawn has to be set after. */
+  function tilesAt(t: number): string[] {
+    const view = aim(poseAtTime(t), H);
+    map.jumpTo(view);
+    const urls: string[] = [];
+    for (const id of RASTERS) {
+      if (id === "closing" && t <= chaseS - COAST_S) continue;
+      if (id === "basemap" && view.zoom < DETAIL_FROM_ZOOM) continue;
+      const { tiles, tileSize: size, maxzoom } = map.getSource<RasterTileSource>(id)!;
+      for (const { canonical: c } of map.coveringTiles({ tileSize: size, minzoom: 0, maxzoom, roundZoom: true })) {
+        urls.push(tiles[0]!.replace("{z}", String(c.z)).replace("{x}", String(c.x)).replace("{y}", String(c.y)));
+      }
+    }
+    return urls;
+  }
+  function lookAhead(t: number): void {
+    if (!ahead) return;
+    // On from the frame sought, whatever was asked for before a jump.
+    if (aheadFrom < t || aheadFrom > t + AHEAD_S + 2 * aheadStep) aheadFrom = t;
+    const until = Math.min(seconds, t + AHEAD_S);
+    for (; aheadFrom <= until; aheadFrom += aheadStep) ahead.want(tilesAt(aheadFrom));
+  }
+
   let raf = 0;
   const onResize = () => { resize(); map.resize(); frame(now); };
   const reel: Reel = {
@@ -1165,7 +1206,22 @@ export async function createReel(opts: ReelOptions): Promise<Reel> {
       into.drawImage(map.getCanvas(), 0, 0, canvas.width, canvas.height);
       into.drawImage(canvas, 0, 0);
     },
+    fetchAhead(step) {
+      const mine = openAhead();
+      ahead?.close();
+      ahead = mine;
+      aheadStep = step;
+      aheadFrom = -1;
+      map.setTransformRequest((url, type) => ({ url: type === "Tile" ? mine.through(url) : url }));
+      return () => {
+        if (ahead !== mine) return;
+        ahead = null;
+        map.setTransformRequest(null);
+        mine.close();
+      };
+    },
     seek(t) {
+      lookAhead(t);
       frame(t);
       // Drawn here and now, not at the browser's next frame: when every
       // tile the view needs is already in hand, which is most frames of a
@@ -1174,12 +1230,11 @@ export async function createReel(opts: ReelOptions): Promise<Reel> {
       if (map.loaded() && map.areTilesLoaded()) return Promise.resolve();
       return new Promise<void>((resolve) => {
         const timer = setTimeout(done, 15000);
-        // MapLibre says it is idle only once it has drawn at the browser's
-        // next frame, and a tab out of sight has none: a film saved from
-        // behind another tab would wait out the timer at every frame and
-        // take it without its tiles. Out of sight, each tile as it comes
-        // in is drawn here instead, and the frame is done when all are.
-        // In sight, MapLibre is left to it: that is the quicker way.
+        // Drawn again here as soon as the last tile it waits for is in, and
+        // that is the frame done. MapLibre would say it is idle, but only
+        // once it has drawn at the browser's next frame, which is a frame
+        // of the screen lost at every frame of the film, and in a tab out
+        // of sight never comes.
         const beat = new MessageChannel();
         let asked = false;
         const ask = () => {
@@ -1187,29 +1242,23 @@ export async function createReel(opts: ReelOptions): Promise<Reel> {
           asked = true;
           beat.port2.postMessage(0);
         };
-        const look = () => { if (document.hidden) ask(); };
+        const look = () => { if (map.areTilesLoaded()) ask(); };
         beat.port1.onmessage = () => {
           asked = false;
           map.redraw();
           if (map.loaded() && map.areTilesLoaded()) done();
         };
-        // And now and then regardless, in sight or out: a tile can settle
-        // in some way that says nothing, and a failed one can keep MapLibre
-        // from ever saying it is idle. (Out of sight, a timer runs once a
-        // second at most.)
+        // And now and then regardless: a tile can settle in some way that
+        // says nothing. (Out of sight, a timer runs once a second at most.)
         const backstop = setInterval(ask, 250);
         function done() {
           clearTimeout(timer);
-          map.off("idle", done);
           clearInterval(backstop);
           for (const type of SETTLING) map.off(type, look);
-          document.removeEventListener("visibilitychange", look);
           beat.port1.close();
           resolve();
         }
-        map.on("idle", done);
         for (const type of SETTLING) map.on(type, look);
-        document.addEventListener("visibilitychange", look);
         look();
       });
     },

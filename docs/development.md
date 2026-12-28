@@ -38,6 +38,7 @@ fails if the page's tags stop matching what it rewrites.
   with `seek`, `play` and `capture`; `sky.ts` the light; `hud.ts` the
   lettering, painted on the canvas so a frame is one picture;
   `flightpath.ts` the flight as a function of time; `places.ts` the names;
+  `ahead.ts` the map's tiles, fetched ahead of a film being saved;
   `fetch.ts` any flight from wspr.live; `card.ts` what a link to a flight says of itself; `ending.ts` what a film may say of
   the balloon now; `export.ts` the MP4, through the
   browser's own encoder (WebCodecs); `studio.ts` the page.

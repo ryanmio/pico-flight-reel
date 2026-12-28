@@ -76,6 +76,9 @@ export async function exportMp4(reel: Reel, opts: ExportOptions = {}): Promise<B
   encoder.configure(config);
 
   const total = Math.round(reel.seconds * fps);
+  // Each frame's tiles asked for before it comes: waiting for them was most
+  // of the time a film took to save.
+  const stopAhead = reel.fetchAhead(1 / fps);
   try {
     for (let i = 0; i < total; i++) {
       if (opts.signal?.aborted) throw opts.signal.reason ?? new Error("cancelled");
@@ -102,6 +105,7 @@ export async function exportMp4(reel: Reel, opts: ExportOptions = {}): Promise<B
     await encoder.flush();
     if (failed) throw failed;
   } finally {
+    stopAhead();
     if (encoder.state !== "closed") encoder.close();
   }
   muxer.finalize();
