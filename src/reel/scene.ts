@@ -365,11 +365,15 @@ export async function createReel(opts: ReelOptions): Promise<Reel> {
       },
       layers: [
         { id: "space", type: "background", paint: { "background-color": "#03060d" } },
-        { id: "far", type: "raster", source: "far", paint: {
+        // The pictures of the planet are off until the camera has been put
+        // where the film starts (below). MapLibre loads what its opening
+        // view needs before it says it is ready, and that view, of nowhere
+        // in particular, is never shown.
+        { id: "far", type: "raster", source: "far", layout: { visibility: "none" }, paint: {
           "raster-fade-duration": 0, "raster-saturation": 0.1, "raster-contrast": 0.1,
           "raster-brightness-max": 0.94,
         } },
-        { id: "marble", type: "raster", source: "marble", paint: {
+        { id: "marble", type: "raster", source: "marble", layout: { visibility: "none" }, paint: {
           "raster-fade-duration": 0, "raster-saturation": 0.1, "raster-contrast": 0.1,
           "raster-brightness-max": 0.94,
         } },
@@ -378,7 +382,7 @@ export async function createReel(opts: ReelOptions): Promise<Reel> {
           "raster-brightness-max": 0.94,
         } },
         // Esri's imagery over it, close in only.
-        { id: "basemap", type: "raster", source: "basemap", minzoom: DETAIL_FROM_ZOOM, paint: {
+        { id: "basemap", type: "raster", source: "basemap", minzoom: DETAIL_FROM_ZOOM, layout: { visibility: "none" }, paint: {
           "raster-fade-duration": 0, "raster-saturation": 0.1, "raster-contrast": 0.06,
           "raster-opacity": ["interpolate", ["linear"], ["zoom"],
             DETAIL_FROM_ZOOM, 0, DETAIL_FROM_ZOOM + 0.9, 1],
@@ -391,28 +395,38 @@ export async function createReel(opts: ReelOptions): Promise<Reel> {
   // `lit` on the reel say which it was, for a caller that minds.
   const lightsUrl = opts.lightsUrl === undefined
     ? `${import.meta.env.BASE_URL}night-lights.jpg` : opts.lightsUrl;
+  // A film that starts without the picture asks for it once it is up: on
+  // a slow connection it is as much to fetch as the film's first frame, and
+  // would hold that up.
+  let askForLights = () => {};
   const lights = new Promise<HTMLImageElement | null>((resolve) => {
     if (!lightsUrl) return resolve(null);
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    setTimeout(() => resolve(null), 90000);
-    img.src = lightsUrl;
+    askForLights = () => {
+      setTimeout(() => resolve(null), 90000);
+      img.src = lightsUrl;
+    };
   });
+  if (opts.awaitLights !== false) askForLights();
   const places = fetch(placesUrl).then((r) => r.json() as Promise<PlaceData>).then(placeFinder);
   await new Promise<void>((resolve) => { map.once("load", () => resolve()); });
 
   // What the film is showing: set by `frame`, read by the two renderers.
   let now = 0;
   let camera: Camera | null = null;
+  /** Whether there is a film to draw yet: MapLibre may draw the sky while
+   * the rest of this is still waiting for the places' names. */
+  let ready = false;
   const sky = skyLayer(
     () => ({
       sun: sunVector(flightMs(now)),
       airDepth: Math.max(0.0035, 0.28 * drawnPeakKm / EARTH_KM),
       time: now,
     }),
-    (c) => { camera = c; draw(); if (opts.lettering !== false) paintHud(ctx, W, H, dpr, hud); },
+    (c) => { camera = c; if (!ready) return; draw(); if (opts.lettering !== false) paintHud(ctx, W, H, dpr, hud); },
   );
   map.addLayer(sky);
   let lightsOn = false;
@@ -1239,6 +1253,10 @@ export async function createReel(opts: ReelOptions): Promise<Reel> {
     },
   };
   window.addEventListener("resize", onResize);
+  ready = true;
+  frame(0);
+  for (const id of ["far", "marble", "basemap"]) map.setLayoutProperty(id, "visibility", "visible");
   await reel.seek(0);
+  if (opts.awaitLights === false) askForLights();
   return reel;
 }
